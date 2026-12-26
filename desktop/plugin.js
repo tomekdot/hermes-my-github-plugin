@@ -320,8 +320,8 @@ function Chip({ ctx }) {
   const isForbidden = error?.status === 403 || error?.statusCode === 403
   // /summary and /repos both report the login. Use whichever arrives, so the
   // chip shows the account name as soon as either call returns.
-  const login = summary?.login || repos.login || ''
-  const total = summary ? summary.total : count
+  const login = summary?.login || repos?.login || ''
+  const total = summary ? summary.total : (repos?.count ?? repos?.repos?.length ?? 0)
   const label = login ? `${login} · ${total}` : 'GitHub'
 
   return jsxs(Fragment, {
