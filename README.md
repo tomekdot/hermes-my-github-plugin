@@ -78,6 +78,10 @@ python -I tests/test_utf8_decoding.py
 Section 1 is offline. Section 2 exercises the live HTTP response and is skipped
 when `gh` is not authenticated or `fastapi` is unavailable.
 
+## Links
+
+- [Hermes Agent plugins](https://hermesagent.com/marketplace?kind=plugins)
+
 ## License
 
 MIT
