@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import time
 from typing import Any
@@ -47,15 +48,32 @@ def _run_gh(args: list[str]) -> str:
     ("Koło" -> "KoĹ‚o", "—" -> "â€"). The GitHub REST API is always UTF-8, so
     pin it here.
     """
+    kw = dict(
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=30,
+    )
     try:
-        proc = subprocess.run(
-            ["gh", *args],
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=30,
-            check=True,
-        )
+        proc = subprocess.run(["gh", *args], **kw)
+        if proc.returncode and "HTTP 401" in (proc.stderr or ""):
+            # A stale GH_TOKEN / GITHUB_TOKEN in the backend environment takes
+            # precedence over the `gh auth login` credentials, so the terminal
+            # works while the backend gets 401 Bad credentials. Retry with the
+            # env tokens removed and let gh use its own login.
+            env = {
+                k: v
+                for k, v in os.environ.items()
+                if k not in ("GH_TOKEN", "GITHUB_TOKEN")
+            }
+            proc = subprocess.run(["gh", *args], env=env, **kw)
+        if proc.returncode:
+            raise subprocess.CalledProcessError(
+                proc.returncode,
+                ["gh", *args],
+                output=proc.stdout,
+                stderr=proc.stderr,
+            )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=500, detail="gh CLI not found on PATH") from exc
     except subprocess.CalledProcessError as exc:
