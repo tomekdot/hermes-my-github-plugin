@@ -6,6 +6,7 @@ description: GitHub repository browser with a desktop statusbar chip, palette co
 author: tomekdot
 license: MIT
 homepage: https://github.com/tomekdot/hermes-my-github-plugin
+requires_hermes: ">=0.21"
 capabilities: []
 requires_env: []
 python_dependencies: []
