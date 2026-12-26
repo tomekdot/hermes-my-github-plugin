@@ -39,20 +39,25 @@ function useGithub(ctx) {
     setIsLoading(true)
     setIsError(false)
     setError(null)
-    Promise.all([
-      ctx.rest('/repos', { query: { sort: sortKey, t: Date.now() } }),
-      ctx.rest('/summary').catch(() => null),
-    ])
-      .then(([repos, sum]) => {
-        setData(repos ?? { repos: [] })
-        setSummary(sum)
+    // /repos is the primary call; /summary only adds stats. Handle them
+    // separately so a slow or failed /summary can't hold back the repo list or
+    // the login/count the chip shows.
+    ctx.rest('/repos', { query: { sort: sortKey, t: Date.now() } })
+      .then((repos) => {
+        setData(repos ?? { repos: [], login: '', count: 0 })
+        setIsLoading(false)
       })
       .catch((e) => {
         setIsError(true)
         setError(e)
+        setIsLoading(false)
         console.error('[my-github] rest failed:', e)
       })
-      .finally(() => setIsLoading(false))
+    ctx.rest('/summary')
+      .then(setSummary)
+      .catch(() => {
+        // Summary is optional; the chip falls back to /repos.
+      })
   }, [ctx])
 
   useEffect(() => {
@@ -294,7 +299,7 @@ function RepoList({ repos, onOpen, onClose, refetch, sort, setSort }) {
 
 function Chip({ ctx }) {
   const [open, setOpen] = useState(false)
-  const { repos, summary, sort, setSort, isLoading, isError, error, refetch } = useGithub(ctx)
+  const { repos, login, count, summary, sort, setSort, isLoading, isError, error, refetch } = useGithub(ctx)
 
   useEffect(() => {
     const onOpen = () => setOpen(true)
@@ -318,18 +323,19 @@ function Chip({ ctx }) {
   )
 
   const isForbidden = error?.status === 403 || error?.statusCode === 403
-  // /summary and /repos both report the login. Use whichever arrives, so the
-  // chip shows the account name as soon as either call returns.
-  const login = summary?.login || repos?.login || ''
-  const total = summary ? summary.total : (repos?.count ?? repos?.repos?.length ?? 0)
-  const label = login ? `${login} · ${total}` : 'GitHub'
+  // /summary and /repos both report the login. /repos is the primary call, so
+  // its login/count are used as soon as it lands, even if /summary is slow or
+  // failed (useGithub settles the two independently).
+  const chipLogin = summary?.login || login || ''
+  const total = summary ? summary.total : count
+  const label = chipLogin ? `${chipLogin} · ${total}` : 'GitHub'
 
   return jsxs(Fragment, {
     children: [
       jsx('button', {
         type: 'button',
-        title: summary
-          ? `GitHub: ${summary.login} · ${summary.total} repositories`
+        title: chipLogin
+          ? `GitHub: ${chipLogin} · ${total} repositories`
           : 'View repositories',
         onClick: () => setOpen((o) => !o),
         // The statusbar is a 20px flex row with overflow-x-clip. Without
